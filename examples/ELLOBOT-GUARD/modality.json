@@ -1,0 +1,27 @@
+{
+    "state": {
+        "pose_x":       { "start": 0, "end": 1 },
+        "pose_y":       { "start": 1, "end": 2 },
+        "yaw":          { "start": 2, "end": 3 },
+        "gas_co_ppm":   { "start": 3, "end": 4 },
+        "gas_co2_ppm":  { "start": 4, "end": 5 },
+        "gas_voc_ppb":  { "start": 5, "end": 6 },
+        "smoke_level":  { "start": 6, "end": 7 },
+        "temperature_c":{ "start": 7, "end": 8 },
+        "humidity_pct": { "start": 8, "end": 9 }
+    },
+    "action": {
+        "vx":            { "start": 0, "end": 1 },
+        "vy":            { "start": 1, "end": 2 },
+        "yaw_rate":      { "start": 2, "end": 3 },
+        "ptz_pan_delta": { "start": 3, "end": 4 },
+        "ptz_tilt_delta":{ "start": 4, "end": 5 }
+    },
+    "video": {
+        "thermal_ptz": { "original_key": "observation.images.thermal_ptz" },
+        "rgb_ptz":     { "original_key": "observation.images.rgb_ptz" }
+    },
+    "annotation": {
+        "human.task_description": { "original_key": "task_index" }
+    }
+}

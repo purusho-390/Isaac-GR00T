@@ -1,0 +1,31 @@
+{
+    "state": {
+        "pos_x":             { "start": 0,  "end": 1  },
+        "pos_y":             { "start": 1,  "end": 2  },
+        "pos_z":             { "start": 2,  "end": 3  },
+        "vel_x":             { "start": 3,  "end": 4  },
+        "vel_y":             { "start": 4,  "end": 5  },
+        "vel_z":             { "start": 5,  "end": 6  },
+        "roll":              { "start": 6,  "end": 7  },
+        "pitch":             { "start": 7,  "end": 8  },
+        "yaw":               { "start": 8,  "end": 9  },
+        "altitude_m":        { "start": 9,  "end": 10 },
+        "battery_v":         { "start": 10, "end": 11 },
+        "scan_progress_pct": { "start": 11, "end": 12 }
+    },
+    "action": {
+        "thrust_fl":     { "start": 0, "end": 1 },
+        "thrust_fr":     { "start": 1, "end": 2 },
+        "thrust_rl":     { "start": 2, "end": 3 },
+        "thrust_rr":     { "start": 3, "end": 4 },
+        "yaw_rate":      { "start": 4, "end": 5 },
+        "altitude_delta":{ "start": 5, "end": 6 }
+    },
+    "video": {
+        "downward_camera": { "original_key": "observation.images.downward" },
+        "forward_camera":  { "original_key": "observation.images.forward" }
+    },
+    "annotation": {
+        "human.task_description": { "original_key": "task_index" }
+    }
+}

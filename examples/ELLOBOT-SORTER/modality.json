@@ -1,0 +1,22 @@
+{
+    "state": {
+        "belt_speed_ms": { "start": 0, "end": 1 },
+        "item_pos_x":    { "start": 1, "end": 2 },
+        "item_pos_y":    { "start": 2, "end": 3 },
+        "item_pos_z":    { "start": 3, "end": 4 },
+        "item_class_id": { "start": 4, "end": 5 },
+        "item_weight_g": { "start": 5, "end": 6 }
+    },
+    "action": {
+        "delta_x": { "start": 0, "end": 1 },
+        "delta_y": { "start": 1, "end": 2 },
+        "delta_z": { "start": 2, "end": 3 }
+    },
+    "video": {
+        "overhead_camera_a": { "original_key": "observation.images.overhead_a" },
+        "overhead_camera_b": { "original_key": "observation.images.overhead_b" }
+    },
+    "annotation": {
+        "human.task_description": { "original_key": "task_index" }
+    }
+}

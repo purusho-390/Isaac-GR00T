@@ -352,6 +352,340 @@ MODALITY_CONFIGS = {
 }
 
 
+    ##### ELLOBOT fleet configurations #####
+    "ellobot_scout": {
+        "video": ModalityConfig(
+            delta_indices=[0],
+            modality_keys=["stereo_left", "stereo_right", "thermal"],
+        ),
+        "state": ModalityConfig(
+            delta_indices=[0],
+            modality_keys=[
+                "pose_x",
+                "pose_y",
+                "pose_z",
+                "roll",
+                "pitch",
+                "yaw",
+            ],
+            sin_cos_embedding_keys=["roll", "pitch", "yaw"],
+        ),
+        "action": ModalityConfig(
+            delta_indices=list(range(0, 8)),  # 8-step horizon @ 10 Hz
+            modality_keys=["vx", "vy", "vz", "yaw_rate"],
+            action_configs=[
+                # vx, vy, vz — translational velocity (relative)
+                ActionConfig(
+                    rep=ActionRepresentation.RELATIVE,
+                    type=ActionType.NON_EEF,
+                    format=ActionFormat.DEFAULT,
+                ),
+                ActionConfig(
+                    rep=ActionRepresentation.RELATIVE,
+                    type=ActionType.NON_EEF,
+                    format=ActionFormat.DEFAULT,
+                ),
+                ActionConfig(
+                    rep=ActionRepresentation.RELATIVE,
+                    type=ActionType.NON_EEF,
+                    format=ActionFormat.DEFAULT,
+                ),
+                # yaw_rate — rotational velocity (relative)
+                ActionConfig(
+                    rep=ActionRepresentation.RELATIVE,
+                    type=ActionType.NON_EEF,
+                    format=ActionFormat.DEFAULT,
+                ),
+            ],
+        ),
+        "language": ModalityConfig(
+            delta_indices=[0],
+            modality_keys=["annotation.human.task_description"],
+        ),
+    },
+    "ellobot_carrier": {
+        "video": ModalityConfig(
+            delta_indices=[0],
+            modality_keys=["depth_front", "depth_rear"],
+        ),
+        "state": ModalityConfig(
+            delta_indices=[0],
+            modality_keys=[
+                "pose_x",
+                "pose_y",
+                "yaw",
+                "load_weight_kg",
+                "lift_height_m",
+                "dock_proximity",
+                "belt_engaged",
+                "battery_soc",
+            ],
+            sin_cos_embedding_keys=["yaw"],
+        ),
+        "action": ModalityConfig(
+            delta_indices=list(range(0, 8)),  # 8-step horizon @ 10 Hz
+            modality_keys=["vx", "vy", "yaw_rate", "lift_delta"],
+            action_configs=[
+                # vx — forward/backward velocity (relative)
+                ActionConfig(
+                    rep=ActionRepresentation.RELATIVE,
+                    type=ActionType.NON_EEF,
+                    format=ActionFormat.DEFAULT,
+                ),
+                # vy — lateral velocity (relative)
+                ActionConfig(
+                    rep=ActionRepresentation.RELATIVE,
+                    type=ActionType.NON_EEF,
+                    format=ActionFormat.DEFAULT,
+                ),
+                # yaw_rate — rotation (relative)
+                ActionConfig(
+                    rep=ActionRepresentation.RELATIVE,
+                    type=ActionType.NON_EEF,
+                    format=ActionFormat.DEFAULT,
+                ),
+                # lift_delta — hydraulic fork height delta (relative)
+                ActionConfig(
+                    rep=ActionRepresentation.RELATIVE,
+                    type=ActionType.NON_EEF,
+                    format=ActionFormat.DEFAULT,
+                ),
+            ],
+        ),
+        "language": ModalityConfig(
+            delta_indices=[0],
+            modality_keys=["annotation.human.task_description"],
+        ),
+    },
+    "ellobot_picker": {
+        "video": ModalityConfig(
+            delta_indices=[0],
+            modality_keys=["wrist_rgb", "wrist_depth", "base_camera", "overhead_camera"],
+        ),
+        "state": ModalityConfig(
+            delta_indices=[0],
+            modality_keys=[
+                # 7 arm joint positions
+                "joint_0", "joint_1", "joint_2", "joint_3",
+                "joint_4", "joint_5", "joint_6",
+                # end-effector state
+                "gripper_aperture",
+                "vacuum_pressure",
+                # force-torque sensor (6-axis)
+                "ft_fx", "ft_fy", "ft_fz",
+                "ft_tx", "ft_ty", "ft_tz",
+                # EEF pose (position + quaternion)
+                "eef_x", "eef_y", "eef_z",
+                "eef_qx", "eef_qy", "eef_qz", "eef_qw",
+            ],
+            sin_cos_embedding_keys=["joint_0", "joint_1", "joint_2", "joint_3",
+                                    "joint_4", "joint_5", "joint_6"],
+        ),  # total state dim = 22
+        "action": ModalityConfig(
+            delta_indices=list(range(0, 16)),  # 16-step horizon @ 30 Hz
+            modality_keys=[
+                "arm_joints",   # 7-dim joint deltas
+                "gripper",      # gripper open/close delta
+                "vacuum",       # vacuum on/off command
+            ],
+            action_configs=[
+                # arm_joints — relative joint deltas (state-relative)
+                ActionConfig(
+                    rep=ActionRepresentation.RELATIVE,
+                    type=ActionType.NON_EEF,
+                    format=ActionFormat.DEFAULT,
+                    state_key="joint_0",  # reference to joint group start
+                ),
+                # gripper — relative aperture delta
+                ActionConfig(
+                    rep=ActionRepresentation.RELATIVE,
+                    type=ActionType.NON_EEF,
+                    format=ActionFormat.DEFAULT,
+                    state_key="gripper_aperture",
+                ),
+                # vacuum — binary command (absolute)
+                ActionConfig(
+                    rep=ActionRepresentation.ABSOLUTE,
+                    type=ActionType.NON_EEF,
+                    format=ActionFormat.DEFAULT,
+                ),
+            ],
+        ),
+        "language": ModalityConfig(
+            delta_indices=[0],
+            modality_keys=["annotation.human.task_description"],
+        ),
+    },
+    "ellobot_counter": {
+        "video": ModalityConfig(
+            delta_indices=[0],
+            modality_keys=["downward_camera", "forward_camera"],
+        ),
+        "state": ModalityConfig(
+            delta_indices=[0],
+            modality_keys=[
+                "pos_x", "pos_y", "pos_z",
+                "vel_x", "vel_y", "vel_z",
+                "roll", "pitch", "yaw",
+                "altitude_m",
+                "battery_v",
+                "scan_progress_pct",
+            ],
+            sin_cos_embedding_keys=["roll", "pitch", "yaw"],
+        ),
+        "action": ModalityConfig(
+            delta_indices=list(range(0, 8)),  # 8-step horizon @ 20 Hz
+            modality_keys=[
+                "thrust_fl", "thrust_fr", "thrust_rl", "thrust_rr",
+                "yaw_rate",
+                "altitude_delta",
+            ],
+            action_configs=[
+                # thrust commands — absolute motor power
+                ActionConfig(
+                    rep=ActionRepresentation.ABSOLUTE,
+                    type=ActionType.NON_EEF,
+                    format=ActionFormat.DEFAULT,
+                ),
+                ActionConfig(
+                    rep=ActionRepresentation.ABSOLUTE,
+                    type=ActionType.NON_EEF,
+                    format=ActionFormat.DEFAULT,
+                ),
+                ActionConfig(
+                    rep=ActionRepresentation.ABSOLUTE,
+                    type=ActionType.NON_EEF,
+                    format=ActionFormat.DEFAULT,
+                ),
+                ActionConfig(
+                    rep=ActionRepresentation.ABSOLUTE,
+                    type=ActionType.NON_EEF,
+                    format=ActionFormat.DEFAULT,
+                ),
+                # yaw_rate — relative rotation command
+                ActionConfig(
+                    rep=ActionRepresentation.RELATIVE,
+                    type=ActionType.NON_EEF,
+                    format=ActionFormat.DEFAULT,
+                ),
+                # altitude_delta — relative altitude change
+                ActionConfig(
+                    rep=ActionRepresentation.RELATIVE,
+                    type=ActionType.NON_EEF,
+                    format=ActionFormat.DEFAULT,
+                    state_key="altitude_m",
+                ),
+            ],
+        ),
+        "language": ModalityConfig(
+            delta_indices=[0],
+            modality_keys=["annotation.human.task_description"],
+        ),
+    },
+    "ellobot_sorter": {
+        "video": ModalityConfig(
+            delta_indices=[0],
+            modality_keys=["overhead_camera_a", "overhead_camera_b"],
+        ),
+        "state": ModalityConfig(
+            delta_indices=[0],
+            modality_keys=[
+                "belt_speed_ms",
+                "item_pos_x",
+                "item_pos_y",
+                "item_pos_z",
+                "item_class_id",
+                "item_weight_g",
+            ],
+        ),
+        "action": ModalityConfig(
+            delta_indices=list(range(0, 4)),  # 4-step horizon @ 60 Hz (ultra-low latency)
+            modality_keys=["delta_x", "delta_y", "delta_z"],
+            action_configs=[
+                # 3-DOF Cartesian delta for delta robot (relative EEF)
+                ActionConfig(
+                    rep=ActionRepresentation.RELATIVE,
+                    type=ActionType.EEF,
+                    format=ActionFormat.DEFAULT,
+                ),
+                ActionConfig(
+                    rep=ActionRepresentation.RELATIVE,
+                    type=ActionType.EEF,
+                    format=ActionFormat.DEFAULT,
+                ),
+                ActionConfig(
+                    rep=ActionRepresentation.RELATIVE,
+                    type=ActionType.EEF,
+                    format=ActionFormat.DEFAULT,
+                ),
+            ],
+        ),
+        "language": ModalityConfig(
+            delta_indices=[0],
+            modality_keys=["annotation.human.task_description"],
+        ),
+    },
+    "ellobot_guard": {
+        "video": ModalityConfig(
+            delta_indices=[0, -1, -2],  # current + 2 past frames for motion detection
+            modality_keys=["thermal_ptz", "rgb_ptz"],
+        ),
+        "state": ModalityConfig(
+            delta_indices=[0],
+            modality_keys=[
+                "pose_x", "pose_y", "yaw",
+                "gas_co_ppm",
+                "gas_co2_ppm",
+                "gas_voc_ppb",
+                "smoke_level",
+                "temperature_c",
+                "humidity_pct",
+            ],
+            sin_cos_embedding_keys=["yaw"],
+        ),
+        "action": ModalityConfig(
+            delta_indices=list(range(0, 8)),  # 8-step horizon @ 10 Hz
+            modality_keys=["vx", "vy", "yaw_rate", "ptz_pan_delta", "ptz_tilt_delta"],
+            action_configs=[
+                # vx, vy — translational velocity (relative)
+                ActionConfig(
+                    rep=ActionRepresentation.RELATIVE,
+                    type=ActionType.NON_EEF,
+                    format=ActionFormat.DEFAULT,
+                ),
+                ActionConfig(
+                    rep=ActionRepresentation.RELATIVE,
+                    type=ActionType.NON_EEF,
+                    format=ActionFormat.DEFAULT,
+                ),
+                # yaw_rate — rotation (relative)
+                ActionConfig(
+                    rep=ActionRepresentation.RELATIVE,
+                    type=ActionType.NON_EEF,
+                    format=ActionFormat.DEFAULT,
+                ),
+                # ptz_pan_delta — PTZ camera pan (relative)
+                ActionConfig(
+                    rep=ActionRepresentation.RELATIVE,
+                    type=ActionType.NON_EEF,
+                    format=ActionFormat.DEFAULT,
+                ),
+                # ptz_tilt_delta — PTZ camera tilt (relative)
+                ActionConfig(
+                    rep=ActionRepresentation.RELATIVE,
+                    type=ActionType.NON_EEF,
+                    format=ActionFormat.DEFAULT,
+                ),
+            ],
+        ),
+        "language": ModalityConfig(
+            delta_indices=[0],
+            modality_keys=["annotation.human.task_description"],
+        ),
+    },
+}
+
+
 def register_modality_config(
     config: dict, embodiment_tag: EmbodimentTag = EmbodimentTag.NEW_EMBODIMENT
 ):

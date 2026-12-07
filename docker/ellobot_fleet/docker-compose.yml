@@ -1,0 +1,272 @@
+# ELLOBOT Fleet Docker Compose
+#
+# Runs all services for a single ELLOBOT robot on Jetson Orin Nano.
+# The ROBOT_TYPE environment variable selects the robot model:
+#
+#   ROBOT_TYPE=ellobot_scout   docker compose up
+#   ROBOT_TYPE=ellobot_carrier docker compose up
+#   ROBOT_TYPE=ellobot_picker  docker compose up   (AGX Orin only)
+#
+# Service tiers:
+#   Tier 0 (safety-critical):  safety_supervisor, motor_controller
+#   Tier 1 (perception/nav):   perception, groot_policy, slam
+#   Tier 2 (application):      task_executor, comm_bridge, health_monitor, ota_agent
+
+version: "3.9"
+
+x-gpu-deploy: &gpu-deploy
+  deploy:
+    resources:
+      reservations:
+        devices:
+          - driver: nvidia
+            count: 1
+            capabilities: [gpu]
+
+x-restart-unless-stopped: &restart-policy
+  restart: unless-stopped
+
+x-tier2-logging: &tier2-logging
+  logging:
+    driver: json-file
+    options:
+      max-size: "50m"
+      max-file: "3"
+
+# ── Tier 0: Safety-Critical ───────────────────────────────────────────────
+services:
+  safety_supervisor:
+    image: ellobot/safety:${ELLOBOT_VERSION:-latest}
+    container_name: ellobot_safety
+    restart: "no"             # safety services must NOT auto-restart
+    privileged: true          # GPIO interrupt access for hardware E-stop
+    network_mode: host        # ROS 2 DDS requires host networking
+    pid: host                 # SCHED_FIFO requires PID namespace access
+    cpuset: "0"               # dedicated core 0
+    cpu_rt_priority: 99
+    cpu_rt_runtime: 950000    # 95% of real-time budget
+    environment:
+      - ROBOT_TYPE=${ROBOT_TYPE:-ellobot_scout}
+      - ROS_DOMAIN_ID=42
+      - RMW_IMPLEMENTATION=rmw_cyclonedds_cpp
+      - ELLORA_MQTT_BROKER=${ELLORA_MQTT_BROKER:-mqtt://ellora.local:1883}
+    volumes:
+      - /dev:/dev              # GPIO, CAN bus access
+      - /sys:/sys:ro
+    command: ["ros2", "run", "ellobot_safety", "safety_supervisor"]
+    healthcheck:
+      test: ["CMD", "ros2", "topic", "echo", "--once", "/safety/zone_status"]
+      interval: 5s
+      timeout: 3s
+      retries: 3
+
+  motor_controller:
+    image: ellobot/motors:${ELLOBOT_VERSION:-latest}
+    container_name: ellobot_motors
+    restart: "no"
+    privileged: true
+    network_mode: host
+    pid: host
+    cpuset: "1"               # dedicated core 1
+    cpu_rt_priority: 98
+    cpu_rt_runtime: 900000
+    environment:
+      - ROBOT_TYPE=${ROBOT_TYPE:-ellobot_scout}
+      - ROS_DOMAIN_ID=42
+      - RMW_IMPLEMENTATION=rmw_cyclonedds_cpp
+      - CAN_INTERFACE=${CAN_INTERFACE:-can0}
+    volumes:
+      - /dev:/dev
+    command: ["ros2", "run", "ellobot_motors", "motor_controller"]
+    depends_on:
+      safety_supervisor:
+        condition: service_healthy
+
+# ── Tier 1: Perception & Navigation ──────────────────────────────────────
+  perception:
+    image: ellobot/perception:${ELLOBOT_VERSION:-latest}
+    container_name: ellobot_perception
+    <<: [*gpu-deploy, *restart-policy]
+    network_mode: host
+    cpuset: "2-3"
+    environment:
+      - ROBOT_TYPE=${ROBOT_TYPE:-ellobot_scout}
+      - ROS_DOMAIN_ID=42
+      - RMW_IMPLEMENTATION=rmw_cyclonedds_cpp
+      - TENSORRT_PRECISION=${TENSORRT_PRECISION:-int8}
+    volumes:
+      - /opt/ellobot/engines:/models:ro
+    command: ["ros2", "run", "ellobot_perception", "perception_node"]
+    depends_on:
+      safety_supervisor:
+        condition: service_healthy
+    <<: *tier2-logging
+
+  groot_policy:
+    image: ellobot/${ROBOT_TYPE:-ellobot_scout}:${ELLOBOT_VERSION:-latest}
+    container_name: ellobot_groot_policy
+    <<: [*gpu-deploy, *restart-policy]
+    network_mode: host
+    environment:
+      - ROBOT_TYPE=${ROBOT_TYPE:-ellobot_scout}
+      - ROS_DOMAIN_ID=42
+      - POLICY_PORT=5555
+      - MODEL_PATH=/models/${ROBOT_TYPE:-ellobot_scout}.engine
+      - INFERENCE_MODE=${INFERENCE_MODE:-tensorrt}
+    volumes:
+      - /opt/ellobot/engines:/models:ro
+    ports:
+      - "5555:5555"           # ZMQ policy server port
+    depends_on:
+      - perception
+    <<: *tier2-logging
+
+  ros_bridge:
+    image: ellobot/base:${ELLOBOT_VERSION:-latest}
+    container_name: ellobot_ros_bridge
+    <<: *restart-policy
+    network_mode: host
+    environment:
+      - ROBOT_TYPE=${ROBOT_TYPE:-ellobot_scout}
+      - ROS_DOMAIN_ID=42
+      - POLICY_HOST=localhost
+      - POLICY_PORT=5555
+      - CONTROL_HZ=${CONTROL_HZ:-10}
+      - TASK_INSTRUCTION=${TASK_INSTRUCTION:-execute warehouse tasks}
+    depends_on:
+      - groot_policy
+    command:
+      - python3
+      - -m
+      - gr00t.policy.ellobot_ros_bridge
+      - --robot-type
+      - ${ROBOT_TYPE:-ELLOBOT_SCOUT}
+      - --policy-host
+      - localhost
+      - --policy-port
+      - "5555"
+      - --control-hz
+      - "${CONTROL_HZ:-10}"
+    <<: *tier2-logging
+
+  slam:
+    image: ellobot/slam:${ELLOBOT_VERSION:-latest}
+    container_name: ellobot_slam
+    <<: [*gpu-deploy, *restart-policy]
+    network_mode: host
+    cpuset: "2-3"
+    environment:
+      - ROBOT_TYPE=${ROBOT_TYPE:-ellobot_scout}
+      - ROS_DOMAIN_ID=42
+      - MAP_PATH=/maps/warehouse.ot
+    volumes:
+      - ellobot_maps:/maps
+    command: ["ros2", "launch", "ellobot_slam", "slam_bringup.launch.py"]
+    depends_on:
+      - perception
+    <<: *tier2-logging
+
+# ── Tier 2: Application Logic ────────────────────────────────────────────
+  task_executor:
+    image: ellobot/executor:${ELLOBOT_VERSION:-latest}
+    container_name: ellobot_executor
+    <<: *restart-policy
+    network_mode: host
+    cpuset: "4-5"
+    environment:
+      - ROBOT_TYPE=${ROBOT_TYPE:-ellobot_scout}
+      - ROS_DOMAIN_ID=42
+      - ELLORA_GRPC_ENDPOINT=${ELLORA_GRPC_ENDPOINT:-ellora.local:50051}
+      - ROBOT_ID=${ROBOT_ID:-scout-001}
+    volumes:
+      - ellobot_tasks:/tasks   # offline task queue (NVMe buffer)
+    command: ["ros2", "run", "ellobot_executor", "task_executor"]
+    depends_on:
+      - ros_bridge
+      - slam
+    <<: *tier2-logging
+
+  comm_bridge:
+    image: ellobot/comm:${ELLOBOT_VERSION:-latest}
+    container_name: ellobot_comm
+    <<: *restart-policy
+    network_mode: host
+    cpuset: "4-5"
+    environment:
+      - ROBOT_TYPE=${ROBOT_TYPE:-ellobot_scout}
+      - ROS_DOMAIN_ID=42
+      - ELLORA_MQTT_BROKER=${ELLORA_MQTT_BROKER:-mqtt://ellora.local:1883}
+      - ELLORA_GRPC_ENDPOINT=${ELLORA_GRPC_ENDPOINT:-ellora.local:50051}
+      - ROBOT_ID=${ROBOT_ID:-scout-001}
+      - MQTT_TLS=true
+    volumes:
+      - /opt/ellobot/certs:/certs:ro   # mTLS X.509 certificates
+      - ellobot_telemetry:/buffer      # 512MB MQTT offline buffer
+    command: ["ros2", "run", "ellobot_comm", "comm_bridge"]
+    <<: *tier2-logging
+
+  health_monitor:
+    image: ellobot/health:${ELLOBOT_VERSION:-latest}
+    container_name: ellobot_health
+    <<: *restart-policy
+    network_mode: host
+    ports:
+      - "8080:8080"            # REST diagnostics API
+      - "9090:9090"            # Prometheus metrics endpoint
+    environment:
+      - ROBOT_TYPE=${ROBOT_TYPE:-ellobot_scout}
+      - ROS_DOMAIN_ID=42
+      - ROBOT_ID=${ROBOT_ID:-scout-001}
+      - HEALTH_WARN_THRESHOLD=70
+      - HEALTH_CRITICAL_THRESHOLD=40
+    volumes:
+      - ellobot_logs:/logs
+    command: ["ros2", "run", "ellobot_health", "health_monitor"]
+    <<: *tier2-logging
+
+  ota_agent:
+    image: ellobot/updater:${ELLOBOT_VERSION:-latest}
+    container_name: ellobot_ota
+    <<: *restart-policy
+    network_mode: host
+    environment:
+      - ROBOT_TYPE=${ROBOT_TYPE:-ellobot_scout}
+      - HARBOR_REGISTRY=${HARBOR_REGISTRY:-harbor.ellora.local}
+      - ROBOT_ID=${ROBOT_ID:-scout-001}
+      - UPDATE_ON_CHARGE_ONLY=true
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock   # update container images
+      - /opt/ellobot/engines:/engines               # write new TRT engines
+      - ellobot_logs:/logs
+    command: ["python3", "-m", "ellobot.updater.ota_agent"]
+    <<: *tier2-logging
+
+# ── Volumes ───────────────────────────────────────────────────────────────
+volumes:
+  ellobot_maps:
+    driver: local
+    driver_opts:
+      type: none
+      o: bind
+      device: /opt/ellobot/maps
+
+  ellobot_tasks:
+    driver: local
+    driver_opts:
+      type: none
+      o: bind
+      device: /opt/ellobot/tasks
+
+  ellobot_telemetry:
+    driver: local
+    driver_opts:
+      type: none
+      o: bind
+      device: /opt/ellobot/telemetry_buffer
+
+  ellobot_logs:
+    driver: local
+    driver_opts:
+      type: none
+      o: bind
+      device: /opt/ellobot/logs

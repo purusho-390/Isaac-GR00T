@@ -1,0 +1,25 @@
+{
+    "state": {
+        "pose_x":         { "start": 0, "end": 1 },
+        "pose_y":         { "start": 1, "end": 2 },
+        "yaw":            { "start": 2, "end": 3 },
+        "load_weight_kg": { "start": 3, "end": 4 },
+        "lift_height_m":  { "start": 4, "end": 5 },
+        "dock_proximity": { "start": 5, "end": 6 },
+        "belt_engaged":   { "start": 6, "end": 7 },
+        "battery_soc":    { "start": 7, "end": 8 }
+    },
+    "action": {
+        "vx":         { "start": 0, "end": 1 },
+        "vy":         { "start": 1, "end": 2 },
+        "yaw_rate":   { "start": 2, "end": 3 },
+        "lift_delta": { "start": 3, "end": 4 }
+    },
+    "video": {
+        "depth_front": { "original_key": "observation.images.depth_front" },
+        "depth_rear":  { "original_key": "observation.images.depth_rear" }
+    },
+    "annotation": {
+        "human.task_description": { "original_key": "task_index" }
+    }
+}

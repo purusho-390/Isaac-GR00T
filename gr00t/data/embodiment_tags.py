@@ -130,6 +130,55 @@ class EmbodimentTag(Enum):
     Any new embodiment.
     """
 
+    ##### ELLOBOT fleet embodiment tags #####
+    ELLOBOT_SCOUT = "ellobot_scout"
+    """
+    ELLOBOT-SCOUT: Autonomous mapping & patrol AMR.
+    Sensors: 360° LiDAR (Velodyne VLP-16), stereo camera (RealSense D455), FLIR thermal, IMU.
+    Actions: [vx, vy, vz, yaw_rate] — 4-DOF velocity commands @ 10 Hz.
+    Compute: Jetson Orin Nano (40 TOPS) or RPi5 + Hailo-8L (budget).
+    """
+
+    ELLOBOT_CARRIER = "ellobot_carrier"
+    """
+    ELLOBOT-CARRIER: Heavy-load AGV for pallet/tote transport (up to 500 kg).
+    Sensors: 2D LiDAR (SICK TiM7xx), 2× depth cameras, load cells, encoder wheels.
+    Actions: [vx, vy, yaw_rate, lift_delta] — 4-DOF @ 10 Hz.
+    Compute: Jetson Orin Nano (40 TOPS) or RPi5 + Hailo-8L (budget).
+    """
+
+    ELLOBOT_PICKER = "ellobot_picker"
+    """
+    ELLOBOT-PICKER: 6-DOF articulated arm on mobile base for bin picking.
+    Sensors: wrist RealSense D405 (RGB+D), base + overhead cameras, force-torque sensor.
+    Actions: [Δj0..Δj6, gripper_delta, vacuum_cmd] — 9-DOF joint deltas @ 30 Hz.
+    Compute: Jetson AGX Orin (275 TOPS) — MANDATORY (manipulation inference).
+    """
+
+    ELLOBOT_COUNTER = "ellobot_counter"
+    """
+    ELLOBOT-COUNTER: Quadcopter drone for aerial RFID/barcode cycle counting.
+    Sensors: downward + forward cameras, IMU, barometer, RFID reader (Impinj R700).
+    Actions: [thrust_fl, thrust_fr, thrust_rl, thrust_rr, yaw_rate, altitude_delta] — 6-DOF @ 20 Hz.
+    Compute: Jetson Orin Nano (40 TOPS).
+    """
+
+    ELLOBOT_SORTER = "ellobot_sorter"
+    """
+    ELLOBOT-SORTER: Fixed-mount delta robot for high-speed conveyor sorting (120 picks/min).
+    Sensors: 2× overhead stereo cameras, linear encoder, barcode scanner, weight sensor.
+    Actions: [delta_x, delta_y, delta_z] — 3-DOF Cartesian deltas @ 60 Hz.
+    Compute: Jetson Orin Nano (40 TOPS) — MANDATORY (deterministic timing).
+    """
+
+    ELLOBOT_GUARD = "ellobot_guard"
+    """
+    ELLOBOT-GUARD: Security patrol AMR with environmental monitoring.
+    Sensors: PTZ thermal + RGB camera, 2D LiDAR, microphone array (×4), smoke/gas sensors.
+    Actions: [vx, vy, yaw_rate, ptz_pan_delta, ptz_tilt_delta] — 5-DOF @ 10 Hz.
+    Compute: Jetson Orin Nano (40 TOPS) or RPi5 + Hailo-8L (budget).
+    """
+
     ROBOCASA_GR1_TABLETOP = "robocasa_gr1_tabletop"
     """
     RoboCasa GR1 tabletop tasks with arms, waist, and Fourier hands.
